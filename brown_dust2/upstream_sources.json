@@ -28,7 +28,7 @@
       ],
       "latest_checked_commit": "f31f7feb75c934d4e373cad9d6f6886c5d05d64f",
       "latest_checked_commit_url": "https://github.com/Zormolo/Brown-Dust-2-Assets/commit/f31f7feb75c934d4e373cad9d6f6886c5d05d64f",
-      "policy_note": "Upstream ASSETS_NOTICE.md reserves all game asset rights to their owners. Upstream README prohibits AI training and unauthorized automated data harvesting without explicit written permission. Do not automate bulk asset downloads or redistribute assets without the upstream owner's permission.",
+      "policy_note": "The upstream README restricts AI training, dataset creation, automated code reproduction and AI-related data harvesting without written permission. This gallery integration is for local personal display, not model training. Game asset copyright remains with the relevant rights holders; the fork does not grant additional rights.",
       "parent_repository": "Zormolo/Brown-Dust-2-Assets",
       "fork_url": "https://github.com/h520yt/Brown-Dust-2-Assets",
       "source_url": "https://github.com/Zormolo/Brown-Dust-2-Assets",
