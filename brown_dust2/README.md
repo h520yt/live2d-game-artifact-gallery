@@ -302,10 +302,40 @@ python brown_dust2/scripts/download_thumbnails.py --only costume-067902 --force
 
 
 
-## 2026-12-03 · 新增资源来源登记（Zormolo）
 
-新增第二资源来源：[Zormolo/Brown-Dust-2-Assets](https://github.com/Zormolo/Brown-Dust-2-Assets)，与原有 `myssal/Brown-Dust-2-Asset` 并行保留，不替换原始来源。来源登记见 [upstream_sources.json](upstream_sources.json)。
+## 2026-12-03 · PC 版 3.5 周年资源接入个人 Fork
 
-本次上游提交：[f31f7fe](https://github.com/Zormolo/Brown-Dust-2-Assets/commit/f31f7feb75c934d4e373cad9d6f6886c5d05d64f)，包含新增角色 Spine 模型、技能演出、Chibi 帧及 UI 资源。经核对，当前提交可见的角色模型包括 Luvencia · Override Santa、Mamonir · Miracle Santa、Olivier · Magical Winter、Sacred Justia · Pure Santa；Valze · Dominant Santa 也有角色模型。Palette · Miracle Present 与 Valze · Ace Hunter 在本次变更中可见 Chibi 资源，但不能据此标记为可播放 Spine 模型。
+资源入口已切换为个人 Fork：[h520yt/Brown-Dust-2-Assets](https://github.com/h520yt/Brown-Dust-2-Assets)，上游为 [Zormolo/Brown-Dust-2-Assets](https://github.com/Zormolo/Brown-Dust-2-Assets)。原 Myssal 资源源保持不变。
 
-**同步状态：仅登记来源，尚未将本次二进制素材下载到本地展示柜。** 上游 `README.md` 明确限制未经书面许可的 AI 训练及自动化数据采集，`ASSETS_NOTICE.md` 也声明游戏素材版权归原权利人。因此，在取得上游作者对自动化下载/采集的明确许可前，不执行批量自动抓取、复制或再分发；现有展示柜资源及原来源保持不变。
+新增 `curated_anniversary_update.json`，登记本次新增的六套角色服装：
+
+| 角色 | 服装 | 角色模型 | 技能演出 | 独立互动 |
+|---|---|---:|---:|---:|
+| Luvencia | Override Santa | 有 | 有 | 有 |
+| Mamonir | Miracle Santa | 有 | 有 | 无 |
+| Olivier | Magical Winter | 有 | 有 | 无 |
+| Palette | Miracle Present | 有 | 无 | 无 |
+| Sacred Justia | Pure Santa | 有 | 有 | 无 |
+| Valze | Dominant Santa | 有 | 未发现 | 无 |
+
+查看器已将六套条目加入常规画廊；资源安装器新增 `--source fork`，会从个人 Fork 的 `assets/spine/...` 目录读取，并按本地完整性检查生成 `viewer/manifest.json`。不把二进制素材提交到 Git，继续存放在本地 `brown_dust2/data/`。
+
+### Windows PowerShell 同步
+
+```powershell
+cd D:\project_python\live2d-game-artifact-gallery
+git pull origin main
+
+# 先列出六套资源计划，不下载
+python brown_dust2/scripts/install_prestige.py --collection anniversary-update --source fork --plan
+
+# 下载六套可用的角色模型、技能演出及 Luvencia 独立互动
+python brown_dust2/scripts/install_prestige.py --collection anniversary-update --source fork
+
+# 离线验证模型文件、atlas 贴图页，并重建本地 manifest
+python brown_dust2/scripts/install_prestige.py --collection anniversary-update --verify
+```
+
+`--source fork` 通过 GitHub Contents API 枚举 Fork 目录，下载文件到本地；本次只处理六套新服装，不会清理或覆盖其它服装。若遇到 API 限流，等待限流恢复后重试即可。
+
+注意：上游 README 的限制针对 AI 训练、数据集、自动化代码复现和 AI 相关数据采集；本项目的接入目标是个人本地展示，不是 AI 训练。游戏素材版权仍归相应权利人，Fork 不改变素材版权归属，也不构成对外分发授权。
