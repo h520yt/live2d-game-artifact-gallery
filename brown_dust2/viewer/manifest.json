@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-17T07:42:17.578523+00:00",
+  "generated_at": "2026-12-03T13:22:51.307692+00:00",
   "installed": [
     {
       "id": "justia-hot-summer-dream",
@@ -273,6 +273,158 @@
           ],
           "version": "4.1",
           "dir": "../data/yuri-forever-mascot/interaction"
+        }
+      }
+    },
+    {
+      "id": "costume-067592",
+      "roles": {
+        "character": {
+          "skel": "char067592.skel",
+          "atlas": "char067592.atlas",
+          "pages": [
+            "char067592.png"
+          ],
+          "version": "4.2",
+          "dir": "../data/costume-067592/character"
+        },
+        "cutscene": {
+          "skel": "cutscene_char067592.skel",
+          "atlas": "cutscene_char067592.atlas",
+          "pages": [
+            "cutscene_char067592.png",
+            "cutscene_char067592_2.png"
+          ],
+          "version": "4.2",
+          "dir": "../data/costume-067592/cutscene"
+        },
+        "interaction": {
+          "skel": "illust_dating23_1.skel",
+          "atlas": "illust_dating23_1.atlas",
+          "pages": [
+            "illust_dating23_1.png",
+            "illust_dating23_1_2.png",
+            "illust_dating23_1_3.png"
+          ],
+          "version": "4.2",
+          "dir": "../data/costume-067592/interaction"
+        },
+        "interaction2": {
+          "skel": "illust_dating23_2.skel",
+          "atlas": "illust_dating23_2.atlas",
+          "pages": [
+            "illust_dating23_2.png",
+            "illust_dating23_2_2.png",
+            "illust_dating23_2_3.png",
+            "illust_dating23_2_4.png",
+            "illust_dating23_2_5.png",
+            "illust_dating23_2_6.png"
+          ],
+          "version": "4.2",
+          "dir": "../data/costume-067592/interaction"
+        }
+      }
+    },
+    {
+      "id": "costume-067804",
+      "roles": {
+        "character": {
+          "skel": "char067804.skel",
+          "atlas": "char067804.atlas",
+          "pages": [
+            "char067804.png"
+          ],
+          "version": "4.2",
+          "dir": "../data/costume-067804/character"
+        },
+        "cutscene": {
+          "skel": "cutscene_char067804.skel",
+          "atlas": "cutscene_char067804.atlas",
+          "pages": [
+            "cutscene_char067804.png",
+            "cutscene_char067804_2.png",
+            "cutscene_char067804_3.png",
+            "cutscene_char067804_4.png"
+          ],
+          "version": "4.2",
+          "dir": "../data/costume-067804/cutscene"
+        }
+      }
+    },
+    {
+      "id": "costume-003694",
+      "roles": {
+        "character": {
+          "skel": "char003694.skel",
+          "atlas": "char003694.atlas",
+          "pages": [
+            "char003694.png"
+          ],
+          "version": "4.2",
+          "dir": "../data/costume-003694/character"
+        },
+        "cutscene": {
+          "skel": "cutscene_char003694.skel",
+          "atlas": "cutscene_char003694.atlas",
+          "pages": [
+            "cutscene_char003694.png",
+            "cutscene_char003694_2.png"
+          ],
+          "version": "4.2",
+          "dir": "../data/costume-003694/cutscene"
+        }
+      }
+    },
+    {
+      "id": "costume-004292",
+      "roles": {
+        "character": {
+          "skel": "char004292.skel",
+          "atlas": "char004292.atlas",
+          "pages": [
+            "char004292.png"
+          ],
+          "version": "4.2",
+          "dir": "../data/costume-004292/character"
+        }
+      }
+    },
+    {
+      "id": "costume-003502",
+      "roles": {
+        "character": {
+          "skel": "char003502.skel",
+          "atlas": "char003502.atlas",
+          "pages": [
+            "char003502.png"
+          ],
+          "version": "4.2",
+          "dir": "../data/costume-003502/character"
+        },
+        "cutscene": {
+          "skel": "cutscene_char003502.skel",
+          "atlas": "cutscene_char003502.atlas",
+          "pages": [
+            "cutscene_char003502.png",
+            "cutscene_char003502_2.png",
+            "cutscene_char003502_3.png"
+          ],
+          "version": "4.2",
+          "dir": "../data/costume-003502/cutscene"
+        }
+      }
+    },
+    {
+      "id": "costume-068002",
+      "roles": {
+        "character": {
+          "skel": "char068002.skel",
+          "atlas": "char068002.atlas",
+          "pages": [
+            "char068002.png"
+          ],
+          "version": "4.2",
+          "dir": "../data/costume-068002/character"
         }
       }
     },

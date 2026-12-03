@@ -31,7 +31,7 @@ REPO = "myssal/Brown-Dust-2-Asset"
 BRANCH = "master"
 ALLOWED_EXT = {".skel", ".json", ".atlas", ".png", ".jpg", ".jpeg", ".webp"}
 VALID_ROLE = {"character", "cutscene", "interaction", "interaction2"}
-VERSION = re.compile(rb"([34]\.\d+\.\d+)")
+VERSION = re.compile(rb"(\d+\.\d+)\.\d+(?:[-.][a-z0-9.-]+)?", re.I)
 AGENT = "Personal-RD-Lab-BD2-Installer/1.0"
 
 
@@ -74,10 +74,10 @@ def validate_folder(folder):
         raise ValueError("目录不在白名单: " + folder)
 
 
-def raw_files(folder, extras=None):
+def raw_files(folder, extras=None, stem=None):
     """不调用 GitHub API：解析 atlas，并下载配置明确指定的附加背景。"""
     validate_folder(folder)
-    stem = folder.rsplit("/", 1)[-1]
+    stem = stem or folder.rsplit("/", 1)[-1]
     atlas_name = stem + ".atlas"
     atlas_path = folder + "/" + atlas_name
     atlas_url = "https://raw.githubusercontent.com/" + REPO + "/" + BRANCH + "/" + atlas_path
@@ -140,11 +140,11 @@ def api_files(folder, root=None):
     return found
 
 
-def remote_files(folder, source="raw", extras=None):
+def remote_files(folder, source="raw", extras=None, stem=None):
     """默认 raw 模式不占用 API 配额，附加背景文件由收藏配置声明。"""
     validate_folder(folder)
     if source == "raw":
-        return raw_files(folder, extras)
+        return raw_files(folder, extras, stem)
     if source in ("api", "fork"):
         return api_files(folder)
     raise ValueError("未知资源来源: " + str(source))
@@ -164,17 +164,16 @@ def atlas_pages(text):
     return pages
 
 
-def inspect_model(folder):
-    """模型必须拥有非空 skel / atlas / 完整 atlas 贴图页才算安装。"""
+def inspect_model(folder, stem=None):
+    """安装清单要求有效骨骼头、非空 atlas 和完整的引用贴图。"""
     if not folder.is_dir():
         return None
-    for skeleton in sorted(folder.glob("*.skel")):
+    skeletons = [folder / (stem + ".skel")] if stem else sorted(folder.glob("*.skel"))
+    for skeleton in skeletons:
         atlas = skeleton.with_suffix(".atlas")
-        if not atlas.is_file() or skeleton.stat().st_size == 0:
-            continue
-        if atlas.stat().st_size == 0:
-            continue
         try:
+            if not skeleton.is_file() or not atlas.is_file() or atlas.stat().st_size == 0:
+                continue
             pages = atlas_pages(atlas.read_text(encoding="utf-8-sig"))
             if not pages:
                 continue
@@ -182,14 +181,27 @@ def inspect_model(folder):
                    (folder / page).stat().st_size == 0 for page in pages):
                 continue
             with skeleton.open("rb") as handle:
-                head = handle.read(100)
-            version = VERSION.search(head)
-            detected = ".".join(version.group(1).decode().split(".")[:2]) if version else "4.1"
+                head = handle.read(40)
+            if len(head) < 9 or not 6 <= head[8] <= 32 or len(head) < 8 + head[8]:
+                continue
+            version = VERSION.fullmatch(head[9:8 + head[8]])
+            if version is None:
+                continue
             return {"skel": skeleton.name, "atlas": atlas.name,
-                    "pages": pages, "version": detected}
+                    "pages": pages, "version": version.group(1).decode("ascii")}
         except (OSError, UnicodeError, ValueError):
             continue
     return None
+
+
+def model_location(skin, role):
+    """上游共用目录的互动骨骼沿用同一份本地缓存。"""
+    stems = skin.get("model_stems", {})
+    storage_role = role
+    if (role == "interaction2" and "interaction" in stems and role in stems
+            and skin["roles"][role] == skin["roles"]["interaction"]):
+        storage_role = "interaction"
+    return DATA / skin["id"] / storage_role, stems.get(role)
 
 
 def target_path(skin_id, role, remote_path, source_folder=None):
@@ -224,9 +236,10 @@ def build_manifest(skins):
     for skin in skins:
         roles = {}
         for role in skin["roles"]:
-            model = inspect_model(DATA / skin["id"] / role)
+            folder, stem = model_location(skin, role)
+            model = inspect_model(folder, stem)
             if model:
-                model["dir"] = "../data/" + quote(skin["id"]) + "/" + quote(role)
+                model["dir"] = "../data/" + quote(folder.relative_to(DATA).as_posix())
                 roles[role] = model
         if roles:
             installed.append({"id": skin["id"], "roles": roles})
@@ -317,6 +330,16 @@ def read_catalog():
             raise ValueError("周年更新资源来源标记异常: " + identifier)
         if not item.get("roles") or any(role not in VALID_ROLE for role in item["roles"]):
             raise ValueError("周年更新资源角色映射异常: " + identifier)
+        stems = item.get("model_stems", {})
+        if not isinstance(stems, dict) or any(
+            role not in item["roles"] or not isinstance(stem, str)
+            or not re.fullmatch(r"[A-Za-z0-9_-]+", stem) for role, stem in stems.items()
+        ):
+            raise ValueError("周年更新骨骼文件名异常: " + identifier)
+        roles = item["roles"]
+        if "interaction2" in roles and roles["interaction2"] == roles.get("interaction"):
+            if not {"interaction", "interaction2"} <= stems.keys() or stems["interaction"] == stems["interaction2"]:
+                raise ValueError("共用目录的互动必须指定不同的骨骼文件: " + identifier)
         for folder in item["roles"].values():
             validate_folder(folder)
         anniversary_ids.add(identifier)
@@ -398,7 +421,7 @@ def interaction_state(skin):
     """来源目录和本地安装状态分别报告；不冒充真正的互动场景。"""
     path = skin.get("roles", {}).get("interaction")
     if path:
-        model = inspect_model(DATA / skin["id"] / "interaction")
+        model = inspect_model(*model_location(skin, "interaction"))
         return "已安装独立互动" if model else "有独立互动，待本地下载"
     if skin.get("tier") == "Special Skin":
         return "官方 Special Skin 不含独立互动"
@@ -415,7 +438,7 @@ def main(argv=None):
     parser.add_argument("--role", choices=("character", "cutscene", "interaction", "interaction2"),
                         help="仅下载指定模型类别")
     parser.add_argument("--interaction-only", action="store_true",
-                        help="只下载互动资源；同时包含 Aquila 的 interaction 与 interaction2")
+                        help="只下载互动资源，包含已配置的 interaction 与 interaction2")
     parser.add_argument("--collection",
                         choices=("anniversary-update", "batch-20", "nonbarefoot", "nonbarefoot-pending", "nonbarefoot-reviewed", "interaction-batch", "interactive", "all", "special", "prestige", "style", "guest", "other"),
                         default="batch-20",
@@ -452,7 +475,7 @@ def main(argv=None):
     if args.list:
         for skin in selected:
             complete = [role for role in skin["roles"]
-                        if inspect_model(DATA / skin["id"] / role)]
+                        if inspect_model(*model_location(skin, role))]
             print(f"{skin['id']:32} {skin['character_en'][:18]:18} "
                   f"{skin['skin_en'][:33]:33} "
                   f"本地 {len(complete)}/{len(skin['roles'])}")
@@ -473,6 +496,8 @@ def main(argv=None):
     summary = []
     for skin in selected:
         print(f"\n[{skin['id']}] {skin['character']} · {skin['skin']}")
+        remote_by_folder = {}
+        handled_batches = set()
         for role, folder in skin["roles"].items():
             if args.role is not None and role != args.role:
                 continue
@@ -480,19 +505,30 @@ def main(argv=None):
                 continue
             try:
                 extras = skin.get("extra_files", {}).get(role, [])
-                files = remote_files(folder, args.source, extras)
+                local, stem = model_location(skin, role)
+                if args.source == "raw":
+                    files = remote_files(folder, args.source, extras, stem)
+                else:
+                    if folder not in remote_by_folder:
+                        remote_by_folder[folder] = remote_files(folder, args.source, extras)
+                    files = remote_by_folder[folder]
                 if not files or not any(record["path"].endswith(".skel") for record in files):
                     raise RuntimeError("上游未找到可用的 Spine 骨骼")
+                batch = (folder, local, stem if args.source == "raw" else None)
+                if batch in handled_batches:
+                    files = []
                 known_bytes = sum(record["size"] or 0 for record in files)
                 size_complete = all(record["size"] is not None for record in files)
                 size_note = f"{known_bytes / 1024 / 1024:.1f} MiB" if size_complete else "大小未预估（raw 模式）"
                 print(f"  {role}: {len(files)} 个文件, {size_note}")
                 if not args.plan:
                     for record in files:
-                        dest = target_path(skin["id"], role, record["path"], folder)
+                        dest = target_path(skin["id"], local.name, record["path"], folder)
                         print("    ", download_one(record, dest), dest.name)
-                    if not inspect_model(DATA / skin["id"] / role):
-                        raise RuntimeError("atlas 引用贴图不完整，模型未通过核验")
+                handled_batches.add(batch)
+                if not args.plan:
+                    if not inspect_model(local, stem):
+                        raise RuntimeError("骨骼头、atlas 或引用贴图未通过核验: " + str(local))
                 summary.append({"id": skin["id"], "role": role,
                                 "files": len(files), "bytes": known_bytes if size_complete else None,
                                 "status": "planned" if args.plan else "installed"})

@@ -19,7 +19,12 @@
       "roles": {
         "character": "assets/spine/character/Luvencia/Override_Santa",
         "cutscene": "assets/spine/skill_cutscene/Luvencia/Override_Santa",
-        "interaction": "assets/spine/interaction/Luvencia/Override_Santa"
+        "interaction": "assets/spine/interaction/Luvencia/Override_Santa",
+        "interaction2": "assets/spine/interaction/Luvencia/Override_Santa"
+      },
+      "model_stems": {
+        "interaction": "illust_dating23_1",
+        "interaction2": "illust_dating23_2"
       }
     },
     {

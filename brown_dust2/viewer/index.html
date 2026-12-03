@@ -68,7 +68,7 @@ body.theater-mode{overflow:hidden}
 
 #spine-root{position:absolute;inset:0}
 #spine-root .spine-player,#spine-root .spine-player-canvas,#spine-root canvas{width:100%!important;height:100%!important;display:block}
-.empty{position:absolute;top:48%;left:50%;transform:translate(-50%,-50%);color:var(--muted);text-align:center;width:80%;pointer-events:none}
+.empty{position:absolute;top:48%;left:50%;transform:translate(-50%,-50%);color:var(--muted);text-align:center;width:80%;pointer-events:none;overflow-wrap:anywhere;z-index:1000}
 .empty strong{color:var(--gold)}
 .status{color:var(--muted);font-size:12px;min-height:18px}
 .motions{max-height:96px;overflow:auto}
@@ -185,6 +185,8 @@ code{font-family:Consolas,monospace;color:#eace9b}
 </main>
 <script src="../../shared/vendor/spine-player4.0.js"></script>
 <script src="../../shared/vendor/spine-player4.1.js"></script>
+<!-- @esotericsoftware/spine-player 4.2.120，许可证见同目录 spine-player4.2.LICENSE。 -->
+<script src="../../shared/vendor/spine-player4.2.js"></script>
 <script src="../../shared/gallery_bridge.js"></script>
 <script>
 "use strict";
@@ -262,6 +264,7 @@ let alphaMode = localStorage.getItem("bd2.alphaMode") === "straight" ? "straight
 let chosenSkin = null;
 let manualSkinSelection = false;
 let activeSpine = null;
+let activeSpineLoad = null;
 $("alpha-mode").value = alphaMode;
 
 
@@ -551,9 +554,18 @@ function applySkin(pl, name) {
   if (!skin) return false;
   skeleton.setSkin(skin);
   skeleton.setSlotsToSetupPose();
-  skeleton.updateWorldTransform();
+  updateSpinePose(skeleton);
   chosenSkin = name;
   return true;
+}
+
+function updateSpinePose(skeleton) {
+  if (skeleton.data?.version?.startsWith("4.2.")) {
+    // Recompute the current pose without advancing the player's physics clock.
+    skeleton.updateWorldTransform(window.spine.Physics.pose);
+  } else {
+    skeleton.updateWorldTransform?.();
+  }
 }
 
 // 使用当前 Skin 的世界坐标边界计算取景，不采用会让人物缩成一点的默认动作边界。
@@ -561,6 +573,7 @@ function applySkin(pl, name) {
 // mesh 与 region 的世界顶点方法参数不同，按 worldVerticesLength 区分，失败时退回整个骨骼。
 function getCharacterBounds(skeleton) {
   if (!skeleton || !Array.isArray(skeleton.drawOrder)) return null;
+  const regionUsesSlot = /^4\.[12]\./.test(skeleton.data?.version);
   let left = Infinity, right = -Infinity, bottom = Infinity, top = -Infinity;
   let count = 0;
   for (const slot of skeleton.drawOrder) {
@@ -576,7 +589,7 @@ function getCharacterBounds(skeleton) {
         attachment.computeWorldVertices(slot, 0, vertices.length, vertices, 0, 2);
       } else {
         vertices = new Float32Array(8);
-        attachment.computeWorldVertices(slot.bone, vertices, 0, 2);
+        attachment.computeWorldVertices(regionUsesSlot ? slot : slot.bone, vertices, 0, 2);
       }
       for (let i=0;i<vertices.length;i+=2) {
         const x=vertices[i], y=vertices[i+1];
@@ -599,6 +612,7 @@ function getCharacterBounds(skeleton) {
 // 只改变摄像机，不修改 Spine 贴图、mesh 顶点、skin 或动画轨道。
 function getInteractionBounds(skeleton) {
   if (!skeleton || !Array.isArray(skeleton.drawOrder)) return null;
+  const regionUsesSlot = /^4\.[12]\./.test(skeleton.data?.version);
   const regions = [];
   for (const slot of skeleton.drawOrder) {
     if (!slot || !slot.data) continue;
@@ -615,7 +629,7 @@ function getInteractionBounds(skeleton) {
         attachment.computeWorldVertices(slot, 0, vertices.length, vertices, 0, 2);
       } else {
         vertices = new Float32Array(8);
-        attachment.computeWorldVertices(slot.bone, vertices, 0, 2);
+        attachment.computeWorldVertices(regionUsesSlot ? slot : slot.bone, vertices, 0, 2);
       }
       let left=Infinity, right=-Infinity, bottom=Infinity, top=-Infinity;
       for (let i=0;i<vertices.length;i+=2) {
@@ -659,7 +673,7 @@ function resetCamera(pl) {
   const offset = {x:0,y:0,set(x,y){this.x=x;this.y=y;}};
   const size = {x:0,y:0,set(x,y){this.x=x;this.y=y;}};
   try {
-    skeleton.updateWorldTransform();
+    updateSpinePose(skeleton);
     skeleton.getBounds(offset, size);
     const originalSize = {width:size.x, height:size.y};
     const fallbackValid = boundsUsable(size.x, size.y);
@@ -754,6 +768,7 @@ function disposePlayer() {
   chosenSkin = null;
   manualSkinSelection = false;
   activeSpine = null;
+  activeSpineLoad = null;
 }
 
 function isPrestige(skin) {
@@ -1036,6 +1051,50 @@ async function blobDataUrl(blob) {
   });
 }
 
+function readSpineVersion(buffer) {
+  const bytes = new Uint8Array(buffer);
+  // Spine 4.x 二进制包含 8 字节哈希，之后是带长度的版本字符串。
+  const length = bytes[8] - 1;
+  if (!(length >= 5 && length <= 31 && 9 + length <= bytes.length)) {
+    throw new Error("无效或截断的 Spine 二进制骨骼头");
+  }
+  const version = new TextDecoder("utf-8", {fatal:true}).decode(bytes.subarray(9, 9 + length));
+  if (!/^\d+\.\d+\.\d+(?:[-.][a-z0-9.-]+)?$/i.test(version)) {
+    throw new Error("无效的 Spine 骨骼版本 " + JSON.stringify(version));
+  }
+  return version;
+}
+
+function reportSpineFailure(context, stage, resource, error, showOverlay = true) {
+  const detail = error?.message || String(error);
+  const version = context.version || "清单 " + context.manifestVersion;
+  const summary = stage + "失败 · Spine " + version + " · " + resource + " · " + detail;
+  if (showOverlay) {
+    $("empty").hidden = false;
+    $("empty").textContent = summary;
+    $("save").disabled = true;
+  }
+  setStatus(summary);
+  console.error("BD2 Spine " + stage + "失败", {...context, resource}, error);
+}
+
+function reportPlayerFailure(context, pl, message) {
+  const errors = Object.entries(pl?.assetManager?.getErrors() || {});
+  if (errors.length) {
+    const [path, detail] = errors[0];
+    const stage = /page image|load image|image texture/i.test(detail) ? "贴图加载或解码"
+      : path === context.atlasUrl
+        ? (/parse/i.test(detail) ? "Atlas 解析" : "Atlas 加载")
+        : "骨骼数据 URI 加载";
+    reportSpineFailure(context, stage, path, errors.map(([url, cause]) => url + " " + cause).join("\n"));
+    return;
+  }
+  const detail = message || pl?.message || "SpinePlayer 未提供异常详情";
+  const stage = /webgl/i.test(detail) ? "WebGL 初始化"
+    : pl?.skeleton ? "动画渲染" : "Skeleton 解析";
+  reportSpineFailure(context, stage, context.skeletonUrl, detail);
+}
+
 // 使用 SpinePlayer 对外的播放接口；setAnimation 只指定动作，必须 play() 才会渲染。
 // 不循环的技能/触摸演出结束后自动回到待机，避免停在空白帧。
 function selectAnimation(pl, name) {
@@ -1097,7 +1156,7 @@ function selectAnimation(pl, name) {
     }
     if (pl.skeleton) {
       pl.animationState.apply?.(pl.skeleton);
-      pl.skeleton.updateWorldTransform?.();
+      updateSpinePose(pl.skeleton);
     }
     pl.play();
     if (changedSkin) resetCamera(pl);
@@ -1122,8 +1181,8 @@ function selectAnimation(pl, name) {
     }
     return true;
   } catch (error) {
-    setStatus("动作播放失败：" + (error.message || String(error)));
-    console.error("BD2 Spine 播放失败", name, error);
+    reportSpineFailure(activeSpineLoad, "Animation 播放 " + name,
+      activeSpineLoad.skeletonUrl, error, false);
     return false;
   }
 }
@@ -1143,31 +1202,44 @@ async function loadRole(role, restore=null) {
   $("empty").hidden = false;
   $("empty").textContent = "加载 Spine 骨骼与贴图中...";
   setStatus(ROLE_NAME[role] + " · Spine " + model.version);
-  const base = model.dir.replace(/\/$/,"") + "/";
-  const skeletonUrl = base + encodeURIComponent(model.skel);
-  const atlasUrl = base + encodeURIComponent(model.atlas);
+  const context = {id:selected.id, role, manifestVersion:model.version};
+  let playerReportedFailure = false;
+  let stage = "清单路径解析";
+  let resource = model.dir;
   try {
+    const base = new URL(model.dir.replace(/\/$/,"") + "/", document.baseURI);
+    const skeletonUrl = new URL(encodeURIComponent(model.skel), base).href;
+    const atlasUrl = new URL(encodeURIComponent(model.atlas), base).href;
+    Object.assign(context, {skeletonUrl, atlasUrl});
+    stage = "骨骼 HTTP 请求";
+    resource = skeletonUrl;
     const response = await fetch(skeletonUrl);
-    if(!response.ok) throw new Error("骨骼请求失败 HTTP " + response.status);
+    if (!response.ok) throw new Error("HTTP " + response.status + " " + response.statusText);
+    stage = "骨骼 ArrayBuffer 读取";
     const buffer = await response.arrayBuffer();
     if(ownLoad !== loadId) return;
-    const prefix = new TextDecoder().decode(new Uint8Array(buffer).slice(0,64));
-    let version = model.version;
-    if (/4\.0\.\d+/.test(prefix)) version = "4.0";
-    if (/4\.1\.\d+/.test(prefix)) version = "4.1";
-    if (!["4.0","4.1"].includes(version)) throw new Error("当前共享播放器不支持 Spine " + version);
-    const runtime = version === "4.0" ? window.spine40 : window.spine41;
-    if(!runtime || !runtime.SpinePlayer) throw new Error("Spine runtime 未加载");
-    const uri = await blobDataUrl(new Blob([buffer]));
+    stage = "Spine 骨骼版本识别";
+    context.version = readSpineVersion(buffer);
+    const version = context.version.split(".").slice(0,2).join(".");
+    if (version !== model.version) console.warn("BD2 Spine 清单版本与骨骼头不一致", context);
+    const runtimes = {"4.0":window.spine40,"4.1":window.spine41,"4.2":window.spine};
+    if (!Object.hasOwn(runtimes, version)) throw new Error("没有匹配的 Spine runtime");
+    stage = "Spine runtime 初始化";
+    const runtime = runtimes[version];
+    if (!runtime?.SpinePlayer) throw new Error("Spine runtime 脚本未加载");
+    stage = "骨骼 Blob / Data URI 转换";
+    const uri = await blobDataUrl(new Blob([buffer], {type:"application/octet-stream"}));
     if(ownLoad !== loadId) return;
     // 保证舞台具有实际尺寸，避免 player 初始化为 300x150。
     await new Promise(resolve => requestAnimationFrame(resolve));
     if(ownLoad !== loadId) return;
-    const key = selected.id + "-" + role;
+    stage = "SpinePlayer 初始化";
+    const urls = version === "4.2"
+      ? {skeleton:skeletonUrl, atlas:atlasUrl}
+      : {skelUrl:skeletonUrl, atlasUrl:atlasUrl};
     player = new runtime.SpinePlayer("spine-root",{
-      skelUrl:key,
-      rawDataURIs:{[key]:uri},
-      atlasUrl:atlasUrl,
+      ...urls,
+      rawDataURIs:{[skeletonUrl]:uri},
       // 预乘混合须与像素上传 UNPACK_PREMULTIPLY_ALPHA_WEBGL 保持一致。
       premultipliedAlpha:alphaMode === "pma",
       alpha:true,
@@ -1186,6 +1258,7 @@ async function loadRole(role, restore=null) {
         $("empty").hidden = true;
         $("save").disabled = false;
         activeSpine = pl;
+        activeSpineLoad = context;
         bindCameraControls(pl);
         const skinOptions = pl.skeleton && pl.skeleton.data ? pl.skeleton.data.skins || [] : [];
         const orderedSkins = skinOptions.slice().sort((a,b) => countSkinAttachments(b)-countSkinAttachments(a));
@@ -1271,7 +1344,6 @@ async function loadRole(role, restore=null) {
           $("motions").appendChild(button);
         }
         updateMotionCount();
-        window.GalleryViewerBridge?.refresh();
         const first = initial.animation;
         const started = first ? selectAnimation(pl, first) : false;
         if (started) {
@@ -1281,25 +1353,26 @@ async function loadRole(role, restore=null) {
           setStatus(ROLE_NAME[role] + " · " + anims.length + " 个动作 · Skin: " +
             (chosenSkin || "默认") + " · Alpha: " + alphaMode + " · 正在播放");
         } else {
-          $("empty").hidden = false;
-          $("empty").textContent = "骨骼已读取，但动作播放没有成功。请查看下方错误或浏览器控制台。";
-          if (!first) setStatus("模型中没有可用动作，无法播放");
+          if (!first) {
+            reportSpineFailure(context, "Animation 初始化", skeletonUrl, new Error("模型中没有可用动作"));
+          } else {
+            $("empty").hidden = false;
+            $("empty").textContent = $("status").textContent;
+          }
         }
+        window.GalleryViewerBridge?.refresh();
       },
       error:(pl, message) => {
         if(ownLoad !== loadId) return;
-        $("empty").hidden = false;
-        $("empty").textContent = "动画加载失败，请核验骨骼版本及 atlas 贴图";
-        const details = message || (pl && pl.message) || "Spine 加载失败，请查看控制台";
-        setStatus("模型加载失败：" + details);
-        console.error("BD2 Spine 加载失败", details);
+        playerReportedFailure = true;
+        reportPlayerFailure(context, pl, message);
       }
     });
   } catch(error) {
     if(ownLoad !== loadId) return;
-    $("empty").hidden = false;
-    $("empty").textContent = "本地文件读取失败";
-    setStatus(String(error));
+    if (!playerReportedFailure) {
+      reportSpineFailure(context, stage, resource, error);
+    }
   }
 }
 
@@ -1412,8 +1485,9 @@ for (const button of $("filters").querySelectorAll("button")) {
       fetch("../curated_nonbarefoot.json", {cache:"no-store"}),
       fetch("../curated_anniversary_update.json", {cache:"no-store"})
     ]);
-    if(!a.ok || !b.ok || !c.ok || !d.ok || !e.ok || !f.ok) {
-      throw new Error("互动资源索引不存在，请从项目根目录启动 HTTP 服务并更新代码");
+    const failedIndex = [a,b,c,d,e,f,h,i].find(response => !response.ok);
+    if (failedIndex) {
+      throw new Error(failedIndex.url + " · HTTP " + failedIndex.status + " " + failedIndex.statusText);
     }
     const original = (await a.json()).skins || [];
     const allRegular = (await c.json()).skins || [];
@@ -1421,7 +1495,7 @@ for (const button of $("filters").querySelectorAll("button")) {
     const interactionBatch = (await e.json()).skins || [];
     const batch20 = (await f.json()).skins || [];
     const nonbarefootData = (await h.json()).entries || [];
-    const anniversaryBatch = i.ok ? ((await i.json()).skins || []) : [];
+    const anniversaryBatch = (await i.json()).skins || [];
     const nonbarefootMap = new Map(nonbarefootData.map(entry => [entry.skin_id, entry]));
     if (nonbarefootMap.size !== nonbarefootData.length) {
       throw new Error("非赤脚互动存在重复 ID");
@@ -1464,7 +1538,9 @@ for (const button of $("filters").querySelectorAll("button")) {
       : skin.interaction_batch === "interaction-03" ? 2
       : isSpecial(skin) ? 3 : 4;
     catalog.sort((left,right) => priority(left)-priority(right));
-    const manifest = await b.json();
+    const manifest = await b.json().catch(error => {
+      throw new Error(b.url + " · " + error.message, {cause:error});
+    });
     installed = new Map((manifest.installed || []).map(item => [item.id,item]));
     renderCards("");
     $("install-hint").textContent = "新增 3.5 周年资源 " + anniversaryBatch.length
@@ -1496,15 +1572,11 @@ for (const button of $("filters").querySelectorAll("button")) {
         return selectAnimation(activeSpine, name);
       },
     });
-
-    // 与碧蓝航线一致，初次进入显示卡片画廊，不自动占满页面加载某个模型。
-    if(catalog.length) {
-      $("catalog-view").hidden = false;
-      $("viewer").hidden = true;
-    }
   } catch(error) {
-    $("cards").appendChild(el("p","status",String(error)));
-    setStatus("请用 python -m http.server 8000 启动网页，而不是直接双击 HTML");
+    const detail = "资源索引加载失败 · " + error.message;
+    $("cards").appendChild(el("p","status",detail));
+    setStatus(detail);
+    console.error("BD2 资源索引加载失败", error);
   }
 })();
 </script>

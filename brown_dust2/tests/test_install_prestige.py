@@ -25,11 +25,39 @@ class PrestigeInstallTests(unittest.TestCase):
     def test_only_complete_models_are_accepted(self):
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory)
-            (folder / "model.skel").write_bytes(b"4.1.55\x00test")
+            skeleton = folder / "model.skel"
+            skeleton.write_bytes(b"\x00" * 8 + b"\x07" + b"4.1.55")
             (folder / "model.atlas").write_text("model.png\nsize:16,16\n",encoding="utf-8")
             self.assertIsNone(installer.inspect_model(folder))
             (folder / "model.png").write_bytes(b"image")
             self.assertEqual("4.1",installer.inspect_model(folder)["version"])
+            skeleton.write_bytes(b"invalid header 4.1.55")
+            self.assertIsNone(installer.inspect_model(folder))
+
+    def test_anniversary_interactions_share_cache_but_require_separate_matching_atlases(self):
+        _, skins = installer.read_catalog()
+        luvencia = next(skin for skin in skins if skin["id"] == "costume-067592")
+        with tempfile.TemporaryDirectory() as directory, patch.object(installer, "DATA", Path(directory)):
+            folder, first = installer.model_location(luvencia, "interaction")
+            second_folder, second = installer.model_location(luvencia, "interaction2")
+            self.assertEqual(folder, second_folder)
+            self.assertNotEqual(first, second)
+            folder.mkdir(parents=True)
+            for stem in (first, second):
+                (folder / (stem + ".atlas")).write_text(stem + ".png\nsize:16,16\n", encoding="utf-8")
+            (folder / (first + ".skel")).write_bytes(b"\x00" * 8 + b"\x07" + b"4.2.43")
+            (folder / (first + ".png")).write_bytes(b"image")
+            self.assertIsNone(installer.inspect_model(folder, second))
+            (folder / (second + ".skel")).write_bytes(b"\x00" * 8 + b"\x07" + b"4.2.43")
+            installed = installer.build_manifest([luvencia])["installed"][0]["roles"]
+            self.assertEqual({"interaction"}, set(installed))
+            (folder / (second + ".png")).write_bytes(b"image")
+            installed = installer.build_manifest([luvencia])["installed"][0]["roles"]
+            for role, stem in (("interaction", first), ("interaction2", second)):
+                self.assertEqual("../data/costume-067592/interaction", installed[role]["dir"])
+                self.assertEqual(stem + ".skel", installed[role]["skel"])
+                self.assertEqual([stem + ".png"], installed[role]["pages"])
+                self.assertEqual("4.2", installed[role]["version"])
 
     def test_path_and_source_guards(self):
         with self.assertRaises(ValueError):
@@ -127,13 +155,13 @@ class PrestigeInstallTests(unittest.TestCase):
     def test_curated_catalog_only_exposes_special_and_style_matches(self):
         prestige, chosen = installer.read_catalog()
         self.assertEqual(6, len(prestige))
-        self.assertEqual(48, len(chosen))
-        self.assertEqual(54, len(prestige + chosen))
-        self.assertEqual(54, len({item["id"] for item in prestige + chosen}))
+        self.assertEqual(54, len(chosen))
+        self.assertEqual(60, len(prestige + chosen))
+        self.assertEqual(60, len({item["id"] for item in prestige + chosen}))
         self.assertEqual(9, sum(item["tier"] == "Special Skin" for item in chosen))
         self.assertEqual(32, sum(bool(item.get("preference_tags")) for item in chosen))
         self.assertEqual(16, sum(item["tier"] == "Fated Guest" for item in chosen))
-        self.assertEqual(16, sum("interaction" in item["roles"] for item in chosen))
+        self.assertEqual(17, sum("interaction" in item["roles"] for item in chosen))
 
         full_catalog = json.loads(installer.ALL_COSTUMES.read_text(encoding="utf-8"))
         self.assertEqual(200, len(full_catalog["skins"]))
@@ -149,8 +177,9 @@ class PrestigeInstallTests(unittest.TestCase):
         self.assertEqual(32, len(select(prestige, chosen, "other")))
         self.assertEqual(8, len(select(prestige, chosen, "interaction-batch")))
         self.assertEqual(16, len(select(prestige, chosen, "guest")))
-        self.assertEqual(22, len(select(prestige, chosen, "interactive")))
-        self.assertEqual(54, len(select(prestige, chosen, "all")))
+        self.assertEqual(23, len(select(prestige, chosen, "interactive")))
+        self.assertEqual(6, len(select(prestige, chosen, "anniversary-update")))
+        self.assertEqual(60, len(select(prestige, chosen, "all")))
         self.assertEqual(3, len(select(prestige, chosen, "all", limit=3)))
         self.assertEqual(3, len(select(prestige, chosen, "all", limit=3, offset=3)))
         selected = select(prestige, chosen, "all", only="costume-000706")
@@ -193,7 +222,7 @@ class PrestigeInstallTests(unittest.TestCase):
         self.assertEqual(8, len(reviewed))
         self.assertEqual({skin["id"] for skin in valid},
                          {skin["id"] for skin in pending + reviewed})
-        self.assertEqual(54, len(all_skins))
+        self.assertEqual(60, len(all_skins))
         for skin in valid:
             with self.subTest(skin=skin["id"]):
                 note = skin["nonbarefoot"]
@@ -407,7 +436,7 @@ class PrestigeInstallTests(unittest.TestCase):
                 code = installer.main(
                     ["--plan", "--only", skin["id"], "--role", "interaction"])
         self.assertEqual(0, code)
-        mocked.assert_called_once_with(skin["roles"]["interaction"], "raw", [])
+        mocked.assert_called_once_with(skin["roles"]["interaction"], "raw", [], None)
 
     def test_scheherazade_interaction_directory_added(self):
         prestige, _ = installer.read_catalog()

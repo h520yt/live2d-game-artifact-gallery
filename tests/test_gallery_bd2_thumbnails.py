@@ -35,7 +35,7 @@ class FakeResponse:
 
 
 class BrownDustGalleryThumbnailTests(unittest.TestCase):
-    def test_all_54_installed_skins_have_inventory_artwork_mapping(self):
+    def test_historical_installed_skins_have_inventory_artwork_mapping(self):
         installed_data = json.loads(
             (ROOT / "brown_dust2/viewer/manifest.json").read_text(encoding="utf-8")
         )
@@ -43,21 +43,24 @@ class BrownDustGalleryThumbnailTests(unittest.TestCase):
         catalog = build_catalog(ROOT)
         brown = [item for item in catalog["assets"] if item["game"] == "brown_dust2"]
         installed = {item["id"] for item in installed_data["installed"]}
+        anniversary = json.loads(
+            (ROOT / "brown_dust2/curated_anniversary_update.json").read_text(encoding="utf-8")
+        )
+        new_skins = {item["id"]: item for item in anniversary["skins"]}
 
-        self.assertEqual(len(installed), 54)
-        self.assertEqual(len(brown), 54)
-        self.assertEqual(set(images), installed)
+        self.assertEqual(set(images) - new_skins.keys(), installed - new_skins.keys())
         self.assertEqual({row["source_id"] for row in brown}, installed)
         for row in brown:
             with self.subTest(skin=row["source_id"]):
-                name = images[row["source_id"]]
-                self.assertEqual(
-                    row["metadata"]["thumbnail_url"], download_thumbnails.CDN + name
-                )
+                name = images.get(row["source_id"])
+                self.assertEqual(row["metadata"]["thumbnail_url"],
+                                 download_thumbnails.CDN + name if name else None)
                 self.assertTrue(row["preview"] is None or row["preview"].startswith(
                     "brown_dust2/data/_thumbnails/"
                 ))
                 self.assertEqual(row["renderer"], "spine")
+                if row["source_id"] in new_skins:
+                    self.assertEqual(row["title"], new_skins[row["source_id"]]["skin"])
 
     def test_cached_thumbnail_becomes_local_preview(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -20,6 +20,8 @@ function extract(startLabel, endLabel) {
 
 const helpers = extract("function isIdleAnimation(name) {", "\nfunction countSkinAttachments(skin) {");
 const skinHelpers = extract("function countSkinAttachments(skin) {", "\nfunction applySkin(pl, name) {");
+const poseUpdater = extract("function updateSpinePose(skeleton) {", "\n// 使用当前 Skin");
+const loadDiagnostics = extract("function readSpineVersion(buffer) {", "\n// 使用 SpinePlayer");
 const playback = extract("function selectAnimation(pl, name) {", "\nasync function loadRole(");
 
 function harness(animations, role="character") {
@@ -38,10 +40,12 @@ function harness(animations, role="character") {
     currentRole: role,
     chosenSkin: null,
     manualSkinSelection: false,
+    activeSpineLoad: {id:"test", role, version:"4.2.43", skeletonUrl:"/test.skel"},
     isInteractionRole: role => role === "interaction" || role === "interaction2",
     console: {error: () => {}}
   };
-  const run = vm.runInNewContext(helpers + skinHelpers + playback + "\nselectAnimation;", scope);
+  const run = vm.runInNewContext(helpers + skinHelpers + poseUpdater + loadDiagnostics +
+    playback + "\nselectAnimation;", scope);
   const state = {
     data:{skeletonData:{animations: animations.map(name=>({name}))}},
     clearTracks:()=>calls.push(["clearTracks"]),
@@ -159,6 +163,36 @@ test("失败时展示具体原因",()=>{
   a.player.play=()=>{throw new Error("WebGL unavailable");};
   assert.equal(a.run(a.player,"idle"),false);
   assert.match(a.status[0],/WebGL unavailable/);
+  assert.match(a.status[0],/Animation.*Spine 4\.2\.43.*\/test\.skel/);
+});
+
+test("从骨骼二进制版本字段选择 runtime，忽略 hash 与其他位置中的版本字符串",()=>{
+  const read = vm.runInNewContext(loadDiagnostics + "\nreadSpineVersion;",{TextDecoder});
+  const skeleton = version => Uint8Array.from([
+    ...Buffer.from("4.1.99xx"), version.length+1, ...Buffer.from(version)
+  ]).buffer;
+  for (const version of ["4.0.64","4.1.55","4.2.43","4.3.101"]) {
+    assert.equal(read(skeleton(version)),version);
+  }
+  assert.throws(()=>read(skeleton("4.2.43").slice(0,12)),/截断/);
+  assert.throws(()=>read(Uint8Array.from(Buffer.from("html includes 4.2.43")).buffer),/骨骼头/);
+});
+
+test("仅 Spine 4.2 的查看器姿势更新传入 Physics.pose",()=>{
+  const physicsPose = Symbol("pose");
+  const update = vm.runInNewContext(poseUpdater + "\nupdateSpinePose;",
+    {window:{spine:{Physics:{pose:physicsPose}}}});
+  for (const [version,args] of [["4.0.64",[]],["4.1.55",[]],["4.2.43",[physicsPose]]]) {
+    let received;
+    update({data:{version},updateWorldTransform:(...values)=>{received=values;}});
+    assert.deepEqual(received,args);
+  }
+});
+
+test("统一目录深链接打开舞台后，初始化不再把舞台隐藏",()=>{
+  assert.match(page,/<section class="viewer" id="viewer" hidden>/);
+  const registration = page.slice(page.indexOf('window.GalleryViewerBridge?.register({'));
+  assert.doesNotMatch(registration,/\$\("viewer"\)\.hidden = true/);
 });
 
 test("选择实际部件最多的 Skin 而不是固定 default",()=>{
@@ -343,7 +377,7 @@ test("前端严格筛选特殊皮肤和风格白名单，不显示200套原始�
   assert.match(page,/const styleMap = new Map\(styles\.map/);
   assert.match(page,/allRegular\.filter\(skin => skin\.tier === "Special Skin"/);
   assert.match(page,/styleMap\.has\(skin\.id\)/);
-  assert.match(page,/catalog = \[\.\.\.batch20,\.\.\.interactionBatch,/);
+  assert.match(page,/catalog = \[\.\.\.anniversaryBatch,\.\.\.batch20,\.\.\.interactionBatch,/);
   assert.match(page,/\.\.\.regular\]/);
   for (const value of ["all", "batch", "special", "style", "mature",
                        "stockings", "legs", "interactive", "installed"]) {
@@ -420,14 +454,14 @@ test("新一批独立互动即使没有人物/技能模型也可单独展示",()
   assert.match(page,/仅互动，无需人物\/技能/);
   assert.match(page,/skin\.interaction_only \? " · 互动专辑/);
   assert.match(page,/catalog\.sort\(\(left,right\) => priority\(left\)-priority\(right\)\)/);
-  assert.match(page,/if\(catalog\.length\) \{\s*\$\("catalog-view"\)\.hidden = false;/);
+  assert.match(page,/<section class="sidebar" id="catalog-view">/);
   assert.match(page,/const initialRole = preferredRole && item\.roles\[preferredRole\]/);
   assert.match(page,/new Set\(ids\)\.size !== ids\.length/);
 });
 
 test("第三批20款目录按需读取，Aquila 双互动场景都遵循相同双轨逻辑",()=>{
   assert.match(page,/fetch\("\.\.\/curated_batch_20\.json"/);
-  assert.match(page,/catalog = \[\.\.\.batch20,\.\.\.interactionBatch/);
+  assert.match(page,/catalog = \[\.\.\.anniversaryBatch,\.\.\.batch20,\.\.\.interactionBatch/);
   assert.match(page,/data-filter="batch20"/);
   assert.match(page,/collectionFilter === "batch20"/);
   assert.match(page,/interaction2:"互动动画②"/);

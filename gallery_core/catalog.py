@@ -274,7 +274,8 @@ def _brown_dust2(root: Path, manifest: Path, data: dict) -> list[dict]:
     # 角色/皮肤名称与风格标签分别来自原始目录和审核清单，安装 manifest 只管文件。
     meta = {}
     for name, key in (("costume_catalog.json", "skins"),
-                      ("curated_prestige.json", "skins")):
+                      ("curated_prestige.json", "skins"),
+                      ("curated_anniversary_update.json", "skins")):
         catalog_file = root / "brown_dust2" / name
         if catalog_file.is_file():
             meta.update({str(x["id"]): x for x in _read(catalog_file).get(key, [])
