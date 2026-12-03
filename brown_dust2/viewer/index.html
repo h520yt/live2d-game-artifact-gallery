@@ -1382,7 +1382,7 @@ for (const button of $("filters").querySelectorAll("button")) {
 }
 (async () => {
   try {
-    const [a,b,c,d,e,f,g,h] = await Promise.all([
+    const [a,b,c,d,e,f,g,h,i] = await Promise.all([
       fetch("../curated_prestige.json", {cache:"no-store"}),
       fetch("manifest.json", {cache:"no-store"}),
       fetch("../costume_catalog.json", {cache:"no-store"}),
@@ -1390,7 +1390,8 @@ for (const button of $("filters").querySelectorAll("button")) {
       fetch("../curated_interactions.json", {cache:"no-store"}),
       fetch("../curated_batch_20.json", {cache:"no-store"}),
       fetch("../thumbnail_catalog.json", {cache:"no-store"}),
-      fetch("../curated_nonbarefoot.json", {cache:"no-store"})
+      fetch("../curated_nonbarefoot.json", {cache:"no-store"}),
+      fetch("../curated_anniversary_update.json", {cache:"no-store"})
     ]);
     if(!a.ok || !b.ok || !c.ok || !d.ok || !e.ok || !f.ok) {
       throw new Error("互动资源索引不存在，请从项目根目录启动 HTTP 服务并更新代码");
@@ -1401,6 +1402,7 @@ for (const button of $("filters").querySelectorAll("button")) {
     const interactionBatch = (await e.json()).skins || [];
     const batch20 = (await f.json()).skins || [];
     const nonbarefootData = (await h.json()).entries || [];
+    const anniversaryBatch = i.ok ? ((await i.json()).skins || []) : [];
     const nonbarefootMap = new Map(nonbarefootData.map(entry => [entry.skin_id, entry]));
     if (nonbarefootMap.size !== nonbarefootData.length) {
       throw new Error("非赤脚互动存在重复 ID");
@@ -1422,7 +1424,7 @@ for (const button of $("filters").querySelectorAll("button")) {
         };
       }).sort((a,b) => (a.tier === "Special Skin" ? 0 : 1)
         - (b.tier === "Special Skin" ? 0 : 1));
-    catalog = [...batch20,...interactionBatch,
+    catalog = [...anniversaryBatch,...batch20,...interactionBatch,
       ...original.map(skin => ({...skin,tier:"Prestige Skin"})),
       ...regular];
     const ids = catalog.map(skin => skin.id);
@@ -1446,7 +1448,8 @@ for (const button of $("filters").querySelectorAll("button")) {
     const manifest = await b.json();
     installed = new Map((manifest.installed || []).map(item => [item.id,item]));
     renderCards("");
-    $("install-hint").textContent = "第三批收录 " + batch20.length
+    $("install-hint").textContent = "新增 3.5 周年资源 " + anniversaryBatch.length
+      + " 款（来自个人 Fork）；第三批收录 " + batch20.length
       + " 款；其中 Aquila 两组独立互动，其他款以角色与技能动态为主。"
       + " 先下载互动：python brown_dust2/scripts/install_prestige.py --only costume-067902 --interaction-only。"
       + " 其余：--collection batch-20。以前的素材不会删除。";
