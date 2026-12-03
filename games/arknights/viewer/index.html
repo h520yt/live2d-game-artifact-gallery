@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>明日方舟 · 游戏皮肤展示柜</title>
+<link rel="stylesheet" href="../../../shared/skin_gallery.css">
+<style>
+  #ark-stage {position:relative;display:flex;align-items:center;justify-content:center;width:100%;height:100%;overflow:hidden;background:radial-gradient(ellipse at 50% 35%,#152b39 0%,#09151f 78%)}
+  #ark-stage::before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(135deg,rgba(40,167,179,.09),transparent 48%)}
+  #ark-art {position:relative;display:block;width:100%;height:100%;object-fit:contain}
+  #ark-canvas {position:relative;display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+  #ark-art[hidden],#ark-canvas[hidden],#detail-view[hidden],#ark-hint[hidden]{display:none!important}
+  #ark-hint {position:absolute;z-index:4;padding:1rem 1.3rem;max-width:min(550px,85%);background:rgba(12,28,40,.9);border:1px solid #3c6475;border-radius:10px;line-height:1.8;color:#d4e7e8;text-align:center;white-space:pre-line}
+  .ark-toolbar{position:absolute;z-index:6;top:1rem;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:.45rem;padding:.4rem;border:1px solid #395466;border-radius:9px;background:#091824dc;max-width:calc(100vw - 1rem);flex-wrap:wrap;justify-content:center}
+  .ark-toolbar button{font-size:.75rem;white-space:nowrap;padding:.42rem .7rem;cursor:pointer;border-radius:6px;background:transparent;color:#c4d8df;border:1px solid #395466}
+  .ark-toolbar button.active{background:#3b8397;color:white;border-color:#82b9c7}
+  .ark-toolbar select{max-width:180px;min-width:90px;background:#112b39;color:#e4f1f1;padding:.4rem;border:1px solid #3e6779;border-radius:6px}
+  .ark-stage-tip{position:absolute;bottom:1rem;left:1rem;font-size:.75rem;color:#a5c3cd;background:#091824a9;padding:.4rem .6rem;border-radius:5px;pointer-events:none}
+  .ark-note{max-width:75ch;line-height:1.7}
+</style>
+</head>
+<body class="sg-host">
+<header class="sg-header"><a href="../../../gallery/">← 总目录</a>
+<div><strong>明日方舟</strong><small>干员立绘 / 精二 / 时装 / Spine 3.8 动态立绘</small></div></header>
+<section id="catalog-view" class="sg-catalog">
+<div class="sg-toolbar"><h2>干员与皮肤画廊</h2><span id="count" class="sg-count">读取中…</span>
+<div class="sg-tools"><input id="search" type="search" placeholder="搜索干员、皮肤或资源编号" aria-label="搜索皮肤">
+<select id="sort" aria-label="排序"><option value="recent">默认顺序</option><option value="installed">已安装优先</option><option value="name">名称排序</option></select></div></div>
+<div id="items" class="sg-grid"></div>
+<p id="catalog-status" class="sg-list-note ark-note">索引不是本地安装状态。运行下方资源同步命令后，才会显示可用的原画与模型。</p>
+<details class="sg-list-note"><summary>本地更新命令</summary>
+<p><code>python games/arknights/scripts/sync.py index --refresh</code>：更新角色和时装目录。</p>
+<p><code>python games/arknights/scripts/sync.py static --only 能天使 --limit 10</code>：下载指定角色的完整静态原画。</p>
+<p><code>python games/arknights/scripts/sync.py dynamic --only 凯尔希 --limit 5</code>：下载指定角色的动态模型及 Spine 运行时。</p>
+<p>动态部分仅对有真实 Spine 模型的皮肤开放；不会用普通立绘假冒动态。</p>
+</details>
+</section>
+<main id="detail-view" class="sg-detail-overlay" hidden>
+<div class="sg-detail-head"><button id="back-to-catalog" type="button">← 返回列表</button>
+<div class="sg-detail-identity"><strong id="selected">皮肤</strong><small id="detail">资源预览</small></div>
+<div class="sg-detail-nav"><button id="prev" type="button">〈 上一个</button><button id="next" type="button">下一个 〉</button></div></div>
+<div class="sg-workspace">
+<div id="ark-stage"><img id="ark-art" alt="干员立绘" hidden><canvas id="ark-canvas" aria-label="Spine 动态立绘" hidden></canvas>
+<div id="ark-hint" role="status">请选择角色</div>
+<div class="ark-toolbar"><button type="button" id="mode-art" class="active">静态原画</button><button type="button" id="mode-spine">Spine 动态</button>
+<select id="ark-animations" aria-label="动态动作" hidden></select><button type="button" id="reset-camera" hidden>恢复视角</button>
+<button type="button" id="save-art" hidden>导出 PNG</button></div>
+<div id="ark-tip" class="ark-stage-tip">拖动平移 · 滚轮缩放 · Esc 返回</div></div>
+</div></main>
+<!-- 由同步脚本单独下载适配 Spine 3.8 的网页运行时。资源不随补丁分发。 -->
+<script src="../vendor/spine-webgl.js"></script>
+<script src="../../../shared/gallery_bridge.js"></script>
+<script src="../../../shared/skin_gallery.js"></script>
+<script src="viewer.js"></script>
+</body></html>

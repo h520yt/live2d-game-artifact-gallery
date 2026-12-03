@@ -91,6 +91,15 @@
     return asset.metadata?.thumbnail_url === expected ? expected : null;
   }
 
+  function safeArknightsThumbnailUrl(asset) {
+    if (asset.game !== "arknights" || !/^ak_[a-f0-9]{20}$/.test(asset.source_id)) return null;
+    const url = asset.metadata?.thumbnail_url;
+    const prefix = "https://raw.githubusercontent.com/yuanyan3060/ArknightsGameResource/main/";
+    if (typeof url !== "string" || !url.startsWith(prefix)) return null;
+    const path = url.slice(prefix.length);
+    return /^(portrait|skin)\/[a-zA-Z0-9_%.+-]+\.png$/.test(path) ? url : null;
+  }
+
   function makeElement(tag, className, text) {
     const el = document.createElement(tag);
     if (className) el.className = className;
@@ -178,7 +187,7 @@
     const card = makeElement("article", "card");
     const media = makeElement("div", "card-media");
     const localPreview = safePreviewPath(asset.preview);
-    const remotePreview = safeBd2ThumbnailUrl(asset) || safeDestinyThumbnailUrl(asset);
+    const remotePreview = safeBd2ThumbnailUrl(asset) || safeDestinyThumbnailUrl(asset) || safeArknightsThumbnailUrl(asset);
     const sources = [localPreview, remotePreview].filter(Boolean);
     const fallback = makeElement(
       "div", "media-fallback",
