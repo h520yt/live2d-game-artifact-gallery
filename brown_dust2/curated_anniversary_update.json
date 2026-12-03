@@ -92,8 +92,7 @@
       "source_batch": "anniversary-2026-12-03",
       "source_repo": "h520yt/Brown-Dust-2-Assets",
       "roles": {
-        "character": "assets/spine/character/Valze/Dominant_Santa",
-        "cutscene": "assets/spine/skill_cutscene/Valze/Dominant_Santa"
+        "character": "assets/spine/character/Valze/Dominant_Santa"
       }
     }
   ]
