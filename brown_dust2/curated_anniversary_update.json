@@ -1,0 +1,100 @@
+{
+  "source": {
+    "repository": "h520yt/Brown-Dust-2-Assets",
+    "branch": "main",
+    "commit": "f31f7feb75c934d4e373cad9d6f6886c5d05d64f"
+  },
+  "generated_on": "2026-12-03",
+  "skins": [
+    {
+      "id": "costume-067592",
+      "costume_id": "067592",
+      "character": "Luvencia",
+      "character_en": "Luvencia",
+      "skin": "Override Santa",
+      "skin_en": "Override Santa",
+      "tier": "Costume",
+      "source_batch": "anniversary-2026-12-03",
+      "source_repo": "h520yt/Brown-Dust-2-Assets",
+      "roles": {
+        "character": "assets/spine/character/Luvencia/Override_Santa",
+        "cutscene": "assets/spine/skill_cutscene/Luvencia/Override_Santa",
+        "interaction": "assets/spine/interaction/Luvencia/Override_Santa"
+      }
+    },
+    {
+      "id": "costume-067804",
+      "costume_id": "067804",
+      "character": "Mamonir",
+      "character_en": "Mamonir",
+      "skin": "Miracle Santa",
+      "skin_en": "Miracle Santa",
+      "tier": "Costume",
+      "source_batch": "anniversary-2026-12-03",
+      "source_repo": "h520yt/Brown-Dust-2-Assets",
+      "roles": {
+        "character": "assets/spine/character/Mamonir/Miracle_Santa",
+        "cutscene": "assets/spine/skill_cutscene/Mamonir/Miracle_Santa"
+      }
+    },
+    {
+      "id": "costume-003694",
+      "costume_id": "003694",
+      "character": "Olivier",
+      "character_en": "Olivier",
+      "skin": "Magical Winter",
+      "skin_en": "Magical Winter",
+      "tier": "Costume",
+      "source_batch": "anniversary-2026-12-03",
+      "source_repo": "h520yt/Brown-Dust-2-Assets",
+      "roles": {
+        "character": "assets/spine/character/Olivier/Magical_Winter",
+        "cutscene": "assets/spine/skill_cutscene/Olivier/Magical_Winter"
+      }
+    },
+    {
+      "id": "costume-004292",
+      "costume_id": "004292",
+      "character": "Palette",
+      "character_en": "Palette",
+      "skin": "Miracle Present",
+      "skin_en": "Miracle Present",
+      "tier": "Costume",
+      "source_batch": "anniversary-2026-12-03",
+      "source_repo": "h520yt/Brown-Dust-2-Assets",
+      "roles": {
+        "character": "assets/spine/character/Palette/Miracle_Present"
+      }
+    },
+    {
+      "id": "costume-003502",
+      "costume_id": "003502",
+      "character": "Sacred Justia",
+      "character_en": "Sacred Justia",
+      "skin": "Pure Santa",
+      "skin_en": "Pure Santa",
+      "tier": "Costume",
+      "source_batch": "anniversary-2026-12-03",
+      "source_repo": "h520yt/Brown-Dust-2-Assets",
+      "roles": {
+        "character": "assets/spine/character/Sacred_Justia/Pure_Santa",
+        "cutscene": "assets/spine/skill_cutscene/Sacred_Justia/Pure_Santa"
+      }
+    },
+    {
+      "id": "costume-068002",
+      "costume_id": "068002",
+      "character": "Valze",
+      "character_en": "Valze",
+      "skin": "Dominant Santa",
+      "skin_en": "Dominant Santa",
+      "tier": "Costume",
+      "source_batch": "anniversary-2026-12-03",
+      "source_repo": "h520yt/Brown-Dust-2-Assets",
+      "roles": {
+        "character": "assets/spine/character/Valze/Dominant_Santa",
+        "cutscene": "assets/spine/skill_cutscene/Valze/Dominant_Santa"
+      }
+    }
+  ]
+}
