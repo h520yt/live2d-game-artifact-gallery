@@ -66,6 +66,9 @@ def validate_folder(folder):
         r"spine/char/char[0-9]+",
         r"spine/cutscenes/cutscene_char[0-9]+",
         r"spine/illust/illust_dating/illust_dating[0-9]+(?:_[12])?",
+        r"assets/spine/character/[A-Za-z0-9_]+/[A-Za-z0-9_]+",
+        r"assets/spine/skill_cutscene/[A-Za-z0-9_]+/[A-Za-z0-9_]+",
+        r"assets/spine/interaction/[A-Za-z0-9_]+/[A-Za-z0-9_]+",
     )
     if not any(re.fullmatch(pattern, folder) for pattern in allowed):
         raise ValueError("目录不在白名单: " + folder)
@@ -142,7 +145,7 @@ def remote_files(folder, source="raw", extras=None):
     validate_folder(folder)
     if source == "raw":
         return raw_files(folder, extras)
-    if source == "api":
+    if source in ("api", "fork"):
         return api_files(folder)
     raise ValueError("未知资源来源: " + str(source))
 
@@ -304,7 +307,20 @@ def read_catalog():
         if item["roles"] != expected_roles:
             raise ValueError("第三批资源映射不一致: " + identifier)
         newest_ids.add(identifier)
-    selected = newest + batch + selected
+    anniversary = json.loads((BASE / "curated_anniversary_update.json").read_text(encoding="utf-8"))["skins"]
+    anniversary_ids = set()
+    for item in anniversary:
+        identifier = item["id"]
+        if identifier in existing or identifier in batch_ids or identifier in newest_ids or identifier in anniversary_ids:
+            raise ValueError("周年更新资源 ID 重复: " + identifier)
+        if item.get("source_repo") != "h520yt/Brown-Dust-2-Assets" or item.get("source_batch") != "anniversary-2026-12-03":
+            raise ValueError("周年更新资源来源标记异常: " + identifier)
+        if not item.get("roles") or any(role not in VALID_ROLE for role in item["roles"]):
+            raise ValueError("周年更新资源角色映射异常: " + identifier)
+        for folder in item["roles"].values():
+            validate_folder(folder)
+        anniversary_ids.add(identifier)
+    selected = anniversary + newest + batch + selected
     ids = [item["id"] for item in prestige + selected]
     if len(ids) != len(set(ids)):
         raise ValueError("精选目录存在重复 ID")
@@ -337,6 +353,8 @@ def select_skins(prestige, costumes, collection, only=None, character=None, limi
         selected = [skin for skin in all_selected if skin["id"] == only]
         if not selected:
             raise ValueError("不在当前精选范围的服装 ID: " + only)
+    elif collection == "anniversary-update":
+        selected = [skin for skin in costumes if skin.get("source_batch") == "anniversary-2026-12-03"]
     elif collection == "batch-20":
         selected = [skin for skin in costumes if skin.get("interaction_batch") == "interaction-03"]
     elif collection == "nonbarefoot":
@@ -399,7 +417,7 @@ def main(argv=None):
     parser.add_argument("--interaction-only", action="store_true",
                         help="只下载互动资源；同时包含 Aquila 的 interaction 与 interaction2")
     parser.add_argument("--collection",
-                        choices=("batch-20", "nonbarefoot", "nonbarefoot-pending", "nonbarefoot-reviewed", "interaction-batch", "interactive", "all", "special", "prestige", "style", "guest", "other"),
+                        choices=("anniversary-update", "batch-20", "nonbarefoot", "nonbarefoot-pending", "nonbarefoot-reviewed", "interaction-batch", "interactive", "all", "special", "prestige", "style", "guest", "other"),
                         default="batch-20",
                         help="默认第3批20套；nonbarefoot=22套筛选池，nonbarefoot-pending=14套待核验，nonbarefoot-reviewed=原8套")
     parser.add_argument("--character", help="按角色名筛选，例如 Eclipse / Teresse")
@@ -412,6 +430,10 @@ def main(argv=None):
     parser.add_argument("--only", choices=[skin["id"] for skin in prestige + costumes],
                         help="仅安装指定套装，也支持 costume-xxxxxx")
     args = parser.parse_args(argv)
+    global REPO, BRANCH
+    if args.source == "fork":
+        REPO = "h520yt/Brown-Dust-2-Assets"
+        BRANCH = "main"
     if args.role and args.interaction_only:
         parser.error("--role 与 --interaction-only 不可同时使用")
     skins = prestige + costumes
