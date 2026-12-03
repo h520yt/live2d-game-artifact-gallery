@@ -300,3 +300,12 @@ python brown_dust2/scripts/download_thumbnails.py --only costume-067902 --force
 
 如果仍看到旧版，请从项目根目录启动 `python -m http.server 8000` 并按 `Ctrl+Shift+R` 强制刷新页面与 CSS。
 
+
+
+## 2026-12-03 · 新增资源来源登记（Zormolo）
+
+新增第二资源来源：[Zormolo/Brown-Dust-2-Assets](https://github.com/Zormolo/Brown-Dust-2-Assets)，与原有 `myssal/Brown-Dust-2-Asset` 并行保留，不替换原始来源。来源登记见 [upstream_sources.json](upstream_sources.json)。
+
+本次上游提交：[f31f7fe](https://github.com/Zormolo/Brown-Dust-2-Assets/commit/f31f7feb75c934d4e373cad9d6f6886c5d05d64f)，包含新增角色 Spine 模型、技能演出、Chibi 帧及 UI 资源。经核对，当前提交可见的角色模型包括 Luvencia · Override Santa、Mamonir · Miracle Santa、Olivier · Magical Winter、Sacred Justia · Pure Santa；Valze · Dominant Santa 也有角色模型。Palette · Miracle Present 与 Valze · Ace Hunter 在本次变更中可见 Chibi 资源，但不能据此标记为可播放 Spine 模型。
+
+**同步状态：仅登记来源，尚未将本次二进制素材下载到本地展示柜。** 上游 `README.md` 明确限制未经书面许可的 AI 训练及自动化数据采集，`ASSETS_NOTICE.md` 也声明游戏素材版权归原权利人。因此，在取得上游作者对自动化下载/采集的明确许可前，不执行批量自动抓取、复制或再分发；现有展示柜资源及原来源保持不变。
