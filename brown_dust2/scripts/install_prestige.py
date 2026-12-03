@@ -424,8 +424,8 @@ def main(argv=None):
     parser.add_argument("--limit", type=int, help="本次最多处理的套数，建议批量安装时设置")
     parser.add_argument("--offset", type=int, default=0,
                         help="从集合第几套开始安装（0 起），与 --limit 配合分批下载")
-    parser.add_argument("--source", choices=("raw", "api"), default="raw",
-                        help="默认 raw 避开 GitHub API 限流")
+    parser.add_argument("--source", choices=("raw", "api", "fork"), default="raw",
+                        help="raw=原 Myssal 源；api=原源 API；fork=个人 Fork 新目录结构")
     parser.add_argument("--verify", action="store_true", help="离线检查全部模型并重建已安装清单")
     parser.add_argument("--only", choices=[skin["id"] for skin in prestige + costumes],
                         help="仅安装指定套装，也支持 costume-xxxxxx")
