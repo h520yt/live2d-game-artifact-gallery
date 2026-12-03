@@ -1,0 +1,34 @@
+{
+  "game": "brown_dust2",
+  "sources": [
+    {
+      "id": "myssal-primary",
+      "repository": "myssal/Brown-Dust-2-Asset",
+      "branch": "master",
+      "role": "primary",
+      "content": [
+        "Spine character models",
+        "Spine cutscenes",
+        "Spine interactions",
+        "UI illustrations"
+      ]
+    },
+    {
+      "id": "zormolo-secondary",
+      "repository": "Zormolo/Brown-Dust-2-Assets",
+      "branch": "main",
+      "role": "secondary",
+      "added_at": "2026-12-03",
+      "content": [
+        "Spine character models",
+        "Spine skill cutscenes",
+        "Chibi sprite sequences",
+        "UI costume faces and skill faces",
+        "Skill cutscene backgrounds"
+      ],
+      "latest_checked_commit": "f31f7feb75c934d4e373cad9d6f6886c5d05d64f",
+      "latest_checked_commit_url": "https://github.com/Zormolo/Brown-Dust-2-Assets/commit/f31f7feb75c934d4e373cad9d6f6886c5d05d64f",
+      "policy_note": "Upstream ASSETS_NOTICE.md reserves all game asset rights to their owners. Upstream README prohibits AI training and unauthorized automated data harvesting without explicit written permission. Do not automate bulk asset downloads or redistribute assets without the upstream owner's permission."
+    }
+  ]
+}
