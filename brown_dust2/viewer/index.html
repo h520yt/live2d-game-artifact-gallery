@@ -206,6 +206,8 @@ const previewImages = new Map();
 let thumbnailIndex = new Map();
 const THUMBNAIL_CDN =
   "https://raw.githubusercontent.com/myssal/Brown-Dust-2-Asset/master/ui/illust/illust_inven_char/";
+const THUMBNAIL_FORK_CDN =
+  "https://raw.githubusercontent.com/h520yt/Brown-Dust-2-Assets/main/assets/ui/costume_face/";
 
 // 游戏库存图是各套服装真实的256×256立绘，比离开舞台时的 WebGL 截屏可靠。
 // 首次打开画廊即加载；下载到 data/_thumbnails 后网络不通时也可离线回退。
@@ -218,7 +220,24 @@ function createCardArtwork(skin) {
   img.loading = "lazy";
   img.decoding = "async";
   img.referrerPolicy = "no-referrer";
-  if (filename && /^illust_inven_char\d{6}_\d+\.png$/.test(filename)) {
+  if (filename && filename.startsWith("fork:")
+      && /^illust_inven_char\d{6}\.png$/.test(filename.slice(5))) {
+    const remote = THUMBNAIL_FORK_CDN + encodeURIComponent(filename.slice(5));
+    const offline = "../data/_thumbnails/" + encodeURIComponent(skin.id) + ".png";
+    img.src = remote;
+    img.onerror = () => {
+      if (img.dataset.fallback !== "local") {
+        img.dataset.fallback = "local";
+        img.src = offline;
+      } else if (saved) {
+        img.onerror = null;
+        img.src = saved;
+      } else {
+        img.onerror = null;
+        img.replaceWith(el("div","card-fallback","封面暂不可用"));
+      }
+    };
+  } else if (filename && /^illust_inven_char\d{6}_\d+\.png$/.test(filename)) {
     const remote = THUMBNAIL_CDN + encodeURIComponent(filename);
     const offline = "../data/_thumbnails/" + encodeURIComponent(skin.id) + ".png";
     img.src = remote;
